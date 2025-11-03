@@ -1,0 +1,85 @@
+#!/bin/bash
+
+while true; do
+    clear
+
+    ########################
+    # MEMORY USAGE BAR
+    ########################
+    mem_line=$(free -m | awk 'NR==2{
+        used=$3; total=$2;
+        perc=used/total*100;
+        bar=int(perc/2);
+        printf "%5.1f %d\n", perc, bar
+    }')
+    mem_perc=$(echo "$mem_line" | awk '{print $1}')
+    mem_bar_len=$(echo "$mem_line" | awk '{print $2}')
+    label_width=15
+    bar_width=50
+
+    printf "%-${label_width}s [" "Memory"
+    # Print hashes
+    for ((i=0;i<mem_bar_len;i++)); do 
+        printf "#"; 
+    done
+    # Print remaining spaces
+    for ((i=mem_bar_len;i<bar_width;i++)); do 
+        printf " "; 
+    done
+    printf "] %5.1f%%\n" "$mem_perc"
+
+    ########################
+    # GPU TEMPS AND VOLTAGE
+    ########################
+    nouveau_temp=$(sensors nouveau-pci-0500 | awk '/temp1:/ {gsub(/\+|°C/,""); print $2}')
+    radeon_temp=$(sensors radeon-pci-0100 | awk '/temp1:/ {gsub(/\+|°C/,""); print $2}')
+    v33=$(sensors atk0110-acpi-0 | awk '/\+3.3 Voltage:/ {print $3}')
+
+    max_gpu=120
+    max_v33=5
+
+    # Function to draw percentage bars without color
+    draw_bar_percent() {
+        value=$1
+        max=$2
+        label=$3
+        perc=$(awk "BEGIN {printf \"%0.1f\", ($value/$max)*100}")
+        bar_len=$(awk "BEGIN {printf \"%d\", ($value/$max)*$bar_width}")
+
+        printf "%-${label_width}s [" "$label"
+        # Print hashes
+        for ((i=0;i<bar_len;i++)); do 
+            printf "#"; 
+        done
+        # Print remaining spaces
+        for ((i=bar_len;i<bar_width;i++)); do 
+            printf " "; 
+        done
+        printf "] %5.1f%%\n" "$perc"
+    }
+
+    # Function to draw voltage bar (show actual value)
+    draw_bar_value() {
+        value=$1
+        max=$2
+        label=$3
+        bar_len=$(awk "BEGIN {printf \"%d\", ($value/$max)*$bar_width}")
+        
+        printf "%-${label_width}s [" "$label"
+        # Print hashes
+        for ((i=0;i<bar_len;i++)); do 
+            printf "#"; 
+        done
+        # Print remaining spaces
+        for ((i=bar_len;i<bar_width;i++)); do 
+            printf " "; 
+        done
+        printf "] %s V\n" "$value"
+    }
+
+    draw_bar_percent "$nouveau_temp" "$max_gpu" "Nouveau GPU"
+    draw_bar_percent "$radeon_temp" "$max_gpu" "Radeon GPU"
+    draw_bar_value "$v33" "$max_v33" "+3.3V Voltage"
+
+    sleep 2
+done
